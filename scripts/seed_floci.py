@@ -90,6 +90,15 @@ def seed_floci() -> None:
     if bucket not in existing_buckets:
         s3.create_bucket(Bucket=bucket)
 
+    s3.put_public_access_block(
+        Bucket=bucket,
+        PublicAccessBlockConfiguration={
+            "BlockPublicAcls": False,
+            "IgnorePublicAcls": False,
+            "BlockPublicPolicy": False,
+            "RestrictPublicBuckets": False,
+        },
+    )
     s3.put_bucket_policy(
         Bucket=bucket,
         Policy=json.dumps(
@@ -107,7 +116,7 @@ def seed_floci() -> None:
             }
         ),
     )
-    print(f"Created public-read bucket policy for '{bucket}' (no Public Access Block).")
+    print(f"Created public-read bucket policy for '{bucket}' with public access enabled.")
 
 
 if __name__ == "__main__":

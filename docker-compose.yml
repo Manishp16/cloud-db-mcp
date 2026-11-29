@@ -1,0 +1,25 @@
+services:
+  floci:
+    image: floci/floci:latest
+    container_name: clouddb-floci
+    ports:
+      - "4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    user: root
+    environment:
+      FLOCI_DEFAULT_REGION: us-east-1
+      FLOCI_STORAGE_MODE: memory
+  
+  postgres:
+    image: postgres:16-alpine
+    container_name: clouddb-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: app_prod_sim
+    volumes:
+      - ./scripts/seed_postgres.sql:/docker-entrypoint-initdb.d/01_seed.sql:ro  
+

@@ -1,3 +1,4 @@
+import json
 import time
 
 from dotenv import load_dotenv
@@ -83,15 +84,30 @@ def seed_floci() -> None:
     else:
         print(f"Log Group '{log_group}' already exists.")
 
-   # 3. Create S3 bucket without Public Access Block and with public-read ACL
+    # 3. Create a public-read S3 bucket policy without Public Access Block
     bucket = "prod-ops-public-backups"
     existing_buckets = [b["Name"] for b in s3.list_buckets().get("Buckets", [])]
     if bucket not in existing_buckets:
         s3.create_bucket(Bucket=bucket)
-        s3.put_bucket_acl(Bucket=bucket, ACL="public-read")
-        print(f"Created public-read S3 bucket '{bucket}' (no Public Access Block).")
-    else:
-        print(f"S3 bucket '{bucket}' already exists.")
+
+    s3.put_bucket_policy(
+        Bucket=bucket,
+        Policy=json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Sid": "PublicReadObjects",
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "Action": "s3:GetObject",
+                        "Resource": f"arn:aws:s3:::{bucket}/*",
+                    }
+                ],
+            }
+        ),
+    )
+    print(f"Created public-read bucket policy for '{bucket}' (no Public Access Block).")
 
 
 if __name__ == "__main__":

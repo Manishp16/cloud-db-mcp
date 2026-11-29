@@ -1,3 +1,4 @@
+import json
 import time
 from typing import Any
 
@@ -10,6 +11,29 @@ from clouddb_mcp.security.audit import log_audit_event
 from clouddb_mcp.security.pii_redactor import redact_text
 
 CRITICAL_PORTS = {22, 3389, 5432, 3306, 6379}
+
+
+def _is_public_principal(principal: Any) -> bool:
+    if principal == "*":
+        return True
+    if isinstance(principal, list):
+        return any(_is_public_principal(item) for item in principal)
+    if isinstance(principal, dict):
+        return _is_public_principal(principal.get("AWS"))
+    return False
+
+
+def _has_public_bucket_policy(policy: dict[str, Any]) -> bool:
+    statements = policy.get("Statement", [])
+    if isinstance(statements, dict):
+        statements = [statements]
+
+    return any(
+        statement.get("Effect") == "Allow"
+        and _is_public_principal(statement.get("Principal"))
+        for statement in statements
+        if isinstance(statement, dict)
+    )
 
 
 def get_aws_client(service_name: str):
@@ -230,7 +254,18 @@ def s3_security_audit() -> dict[str, Any]:
         except ClientError:
             risks.append("PUBLIC_ACCESS_BLOCK_MISSING")
 
-        # 3. Check Bucket ACL for AllUsers / AuthenticatedUsers
+        # 3. Check for public bucket policies
+        try:
+            policy_response = s3.get_bucket_policy(Bucket=name)
+            policy = json.loads(policy_response.get("Policy", "{}"))
+            if _has_public_bucket_policy(policy):
+                risks.append("PUBLIC_BUCKET_POLICY")
+        except ClientError as exc:
+            error_code = exc.response.get("Error", {}).get("Code")
+            if error_code not in {"NoSuchBucketPolicy", "NoSuchPolicy"}:
+                risks.append("BUCKET_POLICY_CHECK_FAILED")
+
+        # 4. Check Bucket ACL for AllUsers / AuthenticatedUsers
         try:
             grants = s3.get_bucket_acl(Bucket=name).get("Grants", [])
             for grant in grants:

@@ -59,7 +59,7 @@ async def test_live_floci_ec2_s3_and_cloudwatch_redaction():
         assert not s3_res.is_error
         buckets = {b["bucket"]: b for b in s3_res.structured_content["buckets"]}
         assert "prod-ops-public-backups" in buckets
-        assert "PUBLIC_ACL:READ" in buckets["prod-ops-public-backups"]["risks"]
+        assert "PUBLIC_BUCKET_POLICY" in buckets["prod-ops-public-backups"]["risks"]
 
         cw_res = await client.call_tool(
             "aws_cloudwatch_recent_errors",

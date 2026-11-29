@@ -54,7 +54,7 @@ flowchart LR
 | `aws_ec2_security_audit` | AWS / Floci | Flags Security Groups exposing `0.0.0.0/0` or `::/0` on critical ports (`22`, `3389`, `5432`, `3306`, `6379`) |
 | `aws_rds_health` | AWS / Floci | Checks RDS status, public accessibility, storage encryption, and Multi-AZ |
 | `aws_cloudwatch_recent_errors` | AWS / Floci | Fetches recent CloudWatch error logs and redacts leaked secrets/PII |
-| `aws_s3_security_audit` | AWS / Floci | Audits S3 buckets for default encryption, Block Public Access, and public ACL grants |
+| `aws_s3_security_audit` | AWS / Floci | Audits S3 buckets for default encryption, Block Public Access, public bucket policies, and ACL grants |
 
 ### Resources & Prompts
 - **Resource:** `audit://recent/{limit}` — Returns recent guardrail decisions, latency, and redaction counts (`application/json`).
@@ -102,7 +102,7 @@ uv sync --all-groups
 docker compose up -d
 uv run python scripts/seed_floci.py
 ```
-`scripts/seed_postgres.sql` creates `customers` (1,000 rows) and `orders` (50,000 rows without a `customer_id` index). `scripts/seed_floci.py` seeds an exposed Security Group (`0.0.0.0/0` on ports `22` & `5432`), a `public-read` S3 bucket, and CloudWatch error logs containing an intentionally leaked AWS key, DB URI, and email.
+`scripts/seed_postgres.sql` creates `customers` (1,000 rows) and `orders` (50,000 rows without a `customer_id` index). `scripts/seed_floci.py` seeds an exposed Security Group (`0.0.0.0/0` on ports `22` & `5432`), an S3 bucket with a public-read bucket policy, and CloudWatch error logs containing intentionally synthetic examples of a leaked AWS key, DB URI, and email.
 
 ### 3. Run Security, Protocol & Integration Tests ($0 API Cost)
 ```bash
@@ -122,7 +122,7 @@ uv run python examples/gemini_agent.py
 SRE> Run an EC2 security audit and S3 audit, and summarize any CRITICAL exposure risks.
   [tool] aws_ec2_security_audit({})
   [tool] aws_s3_security_audit({})
--> Flags prod-db-exposed-sg (0.0.0.0/0 on ports 22 & 5432) and prod-ops-public-backups (PUBLIC_ACL:READ).
+-> Flags prod-db-exposed-sg (0.0.0.0/0 on ports 22 & 5432) and prod-ops-public-backups (PUBLIC_BUCKET_POLICY).
 
 SRE> Check recent errors in /aws/eks/prod-api/app and tell me if any secrets were redacted.
   [tool] aws_cloudwatch_recent_errors({'log_group': '/aws/eks/prod-api/app'})
